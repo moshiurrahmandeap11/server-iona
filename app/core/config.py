@@ -67,8 +67,8 @@ class Settings(BaseSettings):
 
     # AI / LLM (Gemini)
     GEMINI_API_KEY: str = ""
-    GEMINI_CHAT_MODEL: str = "gemini-2.5-flash"
-    GEMINI_EMBEDDING_MODEL: str = "text-embedding-004"
+    GEMINI_CHAT_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-2"
 
     # Google OAuth
     GOOGLE_CLIENT_ID: str = ""

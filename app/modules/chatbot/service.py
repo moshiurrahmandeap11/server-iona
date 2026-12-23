@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.logging import get_logger
 from app.core.permissions import CurrentUser
 from app.core.security import hash_token
 from app.modules.chatbot.admin.prompts import build_admin_turn_prompt
@@ -55,6 +56,7 @@ from app.shared.pagination import Page
 
 CHAT_COOKIE_NAME = "iona_chat"
 
+logger = get_logger(__name__)
 _repo = ChatbotRepository()
 
 
@@ -299,7 +301,18 @@ async def stream_customer_reply(
             tokens_in += chunk.tokens_in
             tokens_out += chunk.tokens_out
     except Exception as exc:
-        yield sse_error(code="LLM_STREAM_ERROR", message=f"উত্তর তৈরিতে সমস্যা হয়েছে: {exc}")
+        logger.exception(
+            "chatbot_customer_llm_stream_failed",
+            conversation_id=str(conv.id),
+            error=str(exc),
+        )
+        yield sse_error(
+            code="LLM_STREAM_ERROR",
+            message=(
+                "দুঃখিত, এই মুহূর্তে উত্তর তৈরি করা যাচ্ছে না। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন "
+                "অথবা সাপোর্ট টিমের সাথে যোগাযোগ করুন।"
+            ),
+        )
         return
 
     raw_reply = "".join(collected_text).strip() or NO_DATA_FALLBACK_BN
@@ -428,17 +441,29 @@ async def stream_admin_reply(
     tokens_in = 0
     tokens_out = 0
 
-    async for chunk in client.stream_generate(
-        system_prompt=system_prompt,
-        prompt_contents=prompt_contents,
-        fallback_text=fallback,
-    ):
-        if request is not None and await request.is_disconnected():
-            return
-        if chunk.text:
-            collected.append(chunk.text)
-        tokens_in += chunk.tokens_in
-        tokens_out += chunk.tokens_out
+    try:
+        async for chunk in client.stream_generate(
+            system_prompt=system_prompt,
+            prompt_contents=prompt_contents,
+            fallback_text=fallback,
+        ):
+            if request is not None and await request.is_disconnected():
+                return
+            if chunk.text:
+                collected.append(chunk.text)
+            tokens_in += chunk.tokens_in
+            tokens_out += chunk.tokens_out
+    except Exception as exc:
+        logger.exception(
+            "chatbot_admin_llm_stream_failed",
+            conversation_id=str(conv.id),
+            error=str(exc),
+        )
+        yield sse_error(
+            code="LLM_STREAM_ERROR",
+            message="দুঃখিত, অ্যাডমিন অ্যাসিস্ট্যান্ট থেকে উত্তর তৈরি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
+        )
+        return
 
     grounding = verify_grounded_response("".join(collected).strip() or fallback)
     latency = int((time.perf_counter() - started) * 1000)

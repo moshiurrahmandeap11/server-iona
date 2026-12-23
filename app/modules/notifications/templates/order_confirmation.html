@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}অর্ডার নিশ্চিত হয়েছে ({{ order_number }}) — Iona{% endblock %}
+{% block content %}
+  <h2 style="margin:0 0 12px 0;font-size:20px;color:#5b2e35;">আপনার অর্ডারটি গৃহীত হয়েছে!</h2>
+  <p style="margin:0 0 14px 0;">আসসালামু আলাইকুম {{ customer_name | default("সম্মানিত গ্রাহক") }},</p>
+  <p style="margin:0 0 16px 0;">
+    <strong>Iona (আয়না)</strong> থেকে কেনাকাটার জন্য ধন্যবাদ। আপনার অর্ডার নম্বর:
+    <strong style="color:#5b2e35;">{{ order_number }}</strong>।
+  </p>
+
+  {% if items %}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="border-collapse:collapse;margin:0 0 16px 0;border:1px solid #eadfd6;font-size:14px;">
+    <thead>
+      <tr style="background-color:#fbf8f5;">
+        <th align="left" style="border-bottom:1px solid #eadfd6;">পণ্য</th>
+        <th align="center" style="border-bottom:1px solid #eadfd6;">পরিমাণ</th>
+        <th align="right" style="border-bottom:1px solid #eadfd6;">মোট</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td style="border-bottom:1px solid #f2ebe5;">
+          {{ item.product_name_bn | default(item.product_name) }}
+          {% if item.variant_title %}<br /><span style="font-size:12px;color:#6f5f56;">{{ item.variant_title }}</span>{% endif %}
+        </td>
+        <td align="center" style="border-bottom:1px solid #f2ebe5;">{{ item.quantity }}</td>
+        <td align="right" style="border-bottom:1px solid #f2ebe5;">{{ item.line_total_display | default(item.line_total) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="4" style="font-size:14px;margin:0 0 18px 0;">
+    {% if subtotal_display is defined %}
+    <tr><td>সাবটোটাল</td><td align="right">{{ subtotal_display }}</td></tr>
+    {% endif %}
+    {% if discount_display %}
+    <tr><td>ছাড়</td><td align="right">-{{ discount_display }}</td></tr>
+    {% endif %}
+    {% if delivery_charge_display is defined %}
+    <tr><td>ডেলিভারি চার্জ (নেত্রকোনা থেকে)</td><td align="right">{{ delivery_charge_display }}</td></tr>
+    {% endif %}
+    <tr>
+      <td style="padding-top:8px;border-top:1px solid #eadfd6;"><strong>সর্বমোট</strong></td>
+      <td align="right" style="padding-top:8px;border-top:1px solid #eadfd6;"><strong>{{ total_display | default(total) }}</strong></td>
+    </tr>
+    {% if advance_required_display %}
+    <tr><td>অগ্রিম বিকাশ</td><td align="right">{{ advance_required_display }}</td></tr>
+    {% endif %}
+    {% if cod_due_display %}
+    <tr><td>ডেলিভারির সময় প্রদেয় (COD)</td><td align="right">{{ cod_due_display }}</td></tr>
+    {% endif %}
+  </table>
+
+  {% if track_url %}
+  <p style="margin:0;text-align:center;">
+    <a href="{{ track_url }}" style="display:inline-block;background-color:#5b2e35;color:#ffffff;text-decoration:none;padding:11px 24px;border-radius:8px;font-weight:bold;">
+      অর্ডার ট্র্যাক করুন
+    </a>
+  </p>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}ইমেইল ভেরিফাই করুন — Iona{% endblock %}
+{% block content %}
+  <h2 style="margin:0 0 12px 0;font-size:20px;color:#5b2e35;">আপনার ইমেইল ভেরিফাই করুন</h2>
+  <p style="margin:0 0 14px 0;">আসসালামু আলাইকুম {{ customer_name | default("সম্মানিত গ্রাহক") }},</p>
+  <p style="margin:0 0 20px 0;">
+    <strong>Iona (আয়না)</strong>-তে আপনার অ্যাকাউন্ট তৈরি করার জন্য ধন্যবাদ। অ্যাকাউন্টটি সক্রিয় করতে নিচের বাটনে ক্লিক করে আপনার ইমেইল ঠিকানাটি নিশ্চিত করুন।
+  </p>
+  <p style="margin:0 0 22px 0;text-align:center;">
+    <a href="{{ verify_url }}" style="display:inline-block;background-color:#5b2e35;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:8px;font-weight:bold;">
+      ইমেইল ভেরিফাই করুন
+    </a>
+  </p>
+  <p style="margin:0 0 10px 0;font-size:13px;color:#6f5f56;">
+    এই লিংকটি {{ expires_hours | default(24) }} ঘণ্টা পর্যন্ত কার্যকর থাকবে।
+  </p>
+  <p style="margin:0;font-size:13px;color:#6f5f56;word-break:break-all;">
+    বাটন কাজ না করলে এই লিংকটি ব্রাউজারে কপি করুন: <a href="{{ verify_url }}" style="color:#5b2e35;">{{ verify_url }}</a>
+  </p>
+{% endblock %}

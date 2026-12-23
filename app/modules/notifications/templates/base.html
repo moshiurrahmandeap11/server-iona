@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Iona — আয়না{% endblock %}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f8f5f2;font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif;color:#2b211c;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f8f5f2;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #eadfd6;">
+          <tr>
+            <td style="background-color:#5b2e35;padding:22px 28px;text-align:center;">
+              <h1 style="margin:0;font-size:24px;color:#ffffff;letter-spacing:0.5px;">Iona • আয়না</h1>
+              <p style="margin:4px 0 0 0;font-size:13px;color:#f3e6e8;">বোরকা, চুড়ি ও ক্রাফট • নেত্রকোনা</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;line-height:1.65;font-size:15px;">
+              {% block content %}{% endblock %}
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#fbf8f5;padding:18px 28px;border-top:1px solid #eadfd6;text-align:center;font-size:12px;color:#6f5f56;">
+              <p style="margin:0 0 4px 0;"><strong>Iona (আয়না)</strong> — নেত্রকোনা সদর, নেত্রকোনা, বাংলাদেশ</p>
+              <p style="margin:0;">যেকোনো সহায়তার জন্য ভিজিট করুন <a href="https://iona.bd" style="color:#5b2e35;text-decoration:none;">iona.bd</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

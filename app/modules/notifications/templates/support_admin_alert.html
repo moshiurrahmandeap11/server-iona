@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}নতুন সাপোর্ট চ্যাট অ্যালার্ট — Iona Admin{% endblock %}
+{% block content %}
+  <h2 style="margin:0 0 12px 0;font-size:20px;color:#5b2e35;">নতুন কাস্টমার সাপোর্ট মেসেজ এসেছে</h2>
+  <p style="margin:0 0 16px 0;">
+    একজন গ্রাহক লাইভ সাপোর্টে যোগাযোগ করেছেন। নিচে সংক্ষিপ্ত বিবরণ দেওয়া হলো:
+  </p>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="border-collapse:collapse;margin:0 0 18px 0;border:1px solid #eadfd6;font-size:14px;">
+    <tr>
+      <td style="width:36%;background-color:#fbf8f5;border-bottom:1px solid #eadfd6;"><strong>গ্রাহকের নাম</strong></td>
+      <td style="border-bottom:1px solid #eadfd6;">{{ customer_name | default("অজ্ঞাত") }}</td>
+    </tr>
+    <tr>
+      <td style="background-color:#fbf8f5;border-bottom:1px solid #eadfd6;"><strong>ফোন নম্বর</strong></td>
+      <td style="border-bottom:1px solid #eadfd6;">{{ customer_phone | default("দেওয়া হয়নি") }}</td>
+    </tr>
+    <tr>
+      <td style="background-color:#fbf8f5;border-bottom:1px solid #eadfd6;"><strong>ইমেইল</strong></td>
+      <td style="border-bottom:1px solid #eadfd6;">{{ customer_email | default("দেওয়া হয়নি") }}</td>
+    </tr>
+    {% if order_number %}
+    <tr>
+      <td style="background-color:#fbf8f5;border-bottom:1px solid #eadfd6;"><strong>অর্ডার নম্বর</strong></td>
+      <td style="border-bottom:1px solid #eadfd6;"><strong>{{ order_number }}</strong></td>
+    </tr>
+    {% endif %}
+    {% if subject %}
+    <tr>
+      <td style="background-color:#fbf8f5;border-bottom:1px solid #eadfd6;"><strong>বিষয়</strong></td>
+      <td style="border-bottom:1px solid #eadfd6;">{{ subject }}</td>
+    </tr>
+    {% endif %}
+    <tr>
+      <td style="background-color:#fbf8f5;vertical-align:top;"><strong>মেসেজ</strong></td>
+      <td style="white-space:pre-line;">{{ message_snippet | default("") }}</td>
+    </tr>
+  </table>
+  {% set target_url = admin_thread_url | default("https://admin.iona.bd/support/" ~ thread_id) %}
+  <p style="margin:0 0 12px 0;text-align:center;">
+    <a href="{{ target_url }}" style="display:inline-block;background-color:#5b2e35;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:8px;font-weight:bold;">
+      অ্যাডমিন প্যানেলে উত্তর দিন
+    </a>
+  </p>
+  <p style="margin:0;font-size:12px;color:#6f5f56;text-align:center;word-break:break-all;">
+    সরাসরি লিংক: <a href="{{ target_url }}" style="color:#5b2e35;">{{ target_url }}</a>
+  </p>
+{% endblock %}

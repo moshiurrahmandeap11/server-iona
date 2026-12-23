@@ -1,0 +1,20 @@
+[Unit]
+Description=Iona E-commerce ARQ Background Worker (server-iona)
+After=network.target postgresql.service redis-server.service
+Wants=redis-server.service
+
+[Service]
+Type=simple
+User=iona
+Group=iona
+WorkingDirectory=/opt/server-iona
+EnvironmentFile=/opt/server-iona/.env
+ExecStart=/opt/server-iona/.venv/bin/arq app.workers.main.WorkerSettings
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

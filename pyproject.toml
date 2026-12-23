@@ -1,0 +1,67 @@
+[project]
+name = "server-iona"
+version = "0.1.0"
+description = "Backend API for Iona e-commerce (borka, bangles & crafts — Netrokona, Bangladesh)"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "gunicorn>=23.0",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "email-validator>=2.2",
+    "sqlmodel>=0.0.22",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "pgvector>=0.3.6",
+    "pwdlib[argon2]>=0.2.1",
+    "pyjwt>=2.10",
+    "httpx>=0.28",
+    "redis>=5.2",
+    "arq>=0.26",
+    "tenacity>=9.0",
+    "structlog>=24.4",
+    "google-genai>=1.0",
+    "cloudinary>=1.41",
+    "pillow>=11.0",
+    "python-multipart>=0.0.19",
+    "resend>=2.4",
+    "jinja2>=3.1",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "pyright>=1.1.390",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "polyfactory>=2.18",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
+ignore = ["B008"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pyright]
+pythonVersion = "3.12"
+include = ["app", "scripts"]
+exclude = ["alembic/versions", ".venv"]
+typeCheckingMode = "standard"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning"]

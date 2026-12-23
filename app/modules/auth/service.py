@@ -182,11 +182,11 @@ async def _create_one_time_token(
 
 
 def _build_verify_url(token: str) -> str:
-    return f"{settings.DASHBOARD_URL.rstrip('/')}/verify-email?token={token}"
+    return f"{settings.STORE_URL.rstrip('/')}/verify-email?token={token}"
 
 
 def _build_reset_url(token: str) -> str:
-    return f"{settings.DASHBOARD_URL.rstrip('/')}/reset-password?token={token}"
+    return f"{settings.STORE_URL.rstrip('/')}/reset-password?token={token}"
 
 
 async def register(

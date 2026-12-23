@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}বিকাশ পেমেন্ট যাচাই করা যায়নি — Iona{% endblock %}
+{% block content %}
+  <h2 style="margin:0 0 12px 0;font-size:20px;color:#9b2c2c;">বিকাশ পেমেন্ট যাচাই করা যায়নি</h2>
+  <p style="margin:0 0 14px 0;">আসসালামু আলাইকুম {{ customer_name | default("সম্মানিত গ্রাহক") }},</p>
+  <p style="margin:0 0 16px 0;">
+    দুঃখিত, আপনার অর্ডার <strong>{{ order_number }}</strong> এর প্রদত্ত বিকাশ তথ্যটি আমরা যাচাই করতে পারিনি। তবে চিন্তার কিছু নেই — আপনার অর্ডারটি বাতিল করা হয়নি।
+  </p>
+  <div style="margin:0 0 18px 0;padding:14px 16px;background-color:#fdf3f3;border:1px solid #f2cccc;border-radius:8px;font-size:14px;">
+    {% if bkash_trx_id %}<p style="margin:0 0 6px 0;"><strong>প্রদত্ত TrxID:</strong> {{ bkash_trx_id }}</p>{% endif %}
+    <p style="margin:0;"><strong>কারণ:</strong> {{ rejection_reason | default("প্রদত্ত Transaction ID বা পরিমাণটি মেলেনি।") }}</p>
+  </div>
+  <p style="margin:0 0 20px 0;">
+    অনুগ্রহ করে সঠিক Transaction ID পুনরায় জমা দিন অথবা আমাদের সাপোর্ট টিমের সাথে যোগাযোগ করুন।
+  </p>
+  {% if retry_url %}
+  <p style="margin:0;text-align:center;">
+    <a href="{{ retry_url }}" style="display:inline-block;background-color:#5b2e35;color:#ffffff;text-decoration:none;padding:11px 24px;border-radius:8px;font-weight:bold;">
+      সঠিক TrxID পুনরায় দিন
+    </a>
+  </p>
+  {% endif %}
+{% endblock %}

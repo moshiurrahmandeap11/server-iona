@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}সাপোর্ট টিমের উত্তর — Iona{% endblock %}
+{% block content %}
+  <h2 style="margin:0 0 12px 0;font-size:20px;color:#5b2e35;">আমাদের সাপোর্ট টিম উত্তর দিয়েছে</h2>
+  <p style="margin:0 0 14px 0;">আসসালামু আলাইকুম {{ customer_name | default("সম্মানিত গ্রাহক") }},</p>
+  <p style="margin:0 0 16px 0;">
+    {% if order_number %}
+      আপনার অর্ডার <strong>{{ order_number }}</strong> সংক্রান্ত সাপোর্ট চ্যাটে আমাদের টিম নতুন একটি উত্তর দিয়েছে:
+    {% else %}
+      আপনার সাপোর্ট চ্যাটে{% if subject %} ({{ subject }}){% endif %} আমাদের টিম নতুন একটি উত্তর দিয়েছে:
+    {% endif %}
+  </p>
+  <div style="margin:0 0 20px 0;padding:14px 16px;background-color:#fbf8f5;border-left:3px solid #5b2e35;border-radius:4px;white-space:pre-line;">
+    {{ reply_snippet | default("") }}
+  </div>
+  {% if thread_url %}
+  <p style="margin:0;text-align:center;">
+    <a href="{{ thread_url }}" style="display:inline-block;background-color:#5b2e35;color:#ffffff;text-decoration:none;padding:11px 24px;border-radius:8px;font-weight:bold;">
+      চ্যাটে ফিরে যান
+    </a>
+  </p>
+  {% endif %}
+{% endblock %}

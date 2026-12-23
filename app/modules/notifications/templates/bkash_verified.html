@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}বিকাশ পেমেন্ট নিশ্চিত হয়েছে — Iona{% endblock %}
+{% block content %}
+  <h2 style="margin:0 0 12px 0;font-size:20px;color:#216e4e;">বিকাশ পেমেন্ট সফলভাবে যাচাই হয়েছে</h2>
+  <p style="margin:0 0 14px 0;">আসসালামু আলাইকুম {{ customer_name | default("সম্মানিত গ্রাহক") }},</p>
+  <p style="margin:0 0 16px 0;">
+    আপনার অর্ডার <strong>{{ order_number }}</strong> এর বিকাশ পেমেন্ট আমরা যাচাই করে নিশ্চিত করেছি। আমরা দ্রুত আপনার অর্ডারটি প্রস্তুত ও পাঠানোর ব্যবস্থা করছি।
+  </p>
+  <div style="margin:0 0 20px 0;padding:14px 16px;background-color:#f2f9f6;border:1px solid #cce7da;border-radius:8px;font-size:14px;">
+    {% if amount_display %}<p style="margin:0 0 6px 0;"><strong>পরিমাণ:</strong> {{ amount_display }}</p>{% endif %}
+    {% if bkash_trx_id %}<p style="margin:0;"><strong>Transaction ID (TrxID):</strong> {{ bkash_trx_id }}</p>{% endif %}
+  </div>
+  {% if track_url %}
+  <p style="margin:0;text-align:center;">
+    <a href="{{ track_url }}" style="display:inline-block;background-color:#5b2e35;color:#ffffff;text-decoration:none;padding:11px 24px;border-radius:8px;font-weight:bold;">
+      অর্ডার ট্র্যাক করুন
+    </a>
+  </p>
+  {% endif %}
+{% endblock %}

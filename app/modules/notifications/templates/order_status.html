@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}অর্ডার আপডেট ({{ order_number }}) — Iona{% endblock %}
+{% block content %}
+  <h2 style="margin:0 0 12px 0;font-size:20px;color:#5b2e35;">আপনার অর্ডারের সর্বশেষ অবস্থা</h2>
+  <p style="margin:0 0 14px 0;">আসসালামু আলাইকুম {{ customer_name | default("সম্মানিত গ্রাহক") }},</p>
+  <p style="margin:0 0 16px 0;">
+    আপনার অর্ডার <strong>{{ order_number }}</strong> এর বর্তমান স্ট্যাটাস:
+    <span style="display:inline-block;background-color:#f3e6e8;color:#5b2e35;padding:3px 10px;border-radius:6px;font-weight:bold;">
+      {{ status_label_bn | default(status) }}
+    </span>
+  </p>
+  {% if note %}
+  <p style="margin:0 0 16px 0;background-color:#fbf8f5;padding:12px 16px;border-left:3px solid #5b2e35;border-radius:4px;">
+    {{ note }}
+  </p>
+  {% endif %}
+  {% if courier_name or tracking_code %}
+  <div style="margin:0 0 18px 0;padding:12px 16px;border:1px solid #eadfd6;border-radius:8px;font-size:14px;">
+    {% if courier_name %}<p style="margin:0 0 4px 0;"><strong>কুরিয়ার:</strong> {{ courier_name }}</p>{% endif %}
+    {% if tracking_code %}<p style="margin:0 0 4px 0;"><strong>ট্র্যাকিং কোড:</strong> {{ tracking_code }}</p>{% endif %}
+    {% if tracking_url %}<p style="margin:0;"><a href="{{ tracking_url }}" style="color:#5b2e35;">কুরিয়ার ট্র্যাকিং দেখুন</a></p>{% endif %}
+  </div>
+  {% endif %}
+  {% if track_url %}
+  <p style="margin:0;text-align:center;">
+    <a href="{{ track_url }}" style="display:inline-block;background-color:#5b2e35;color:#ffffff;text-decoration:none;padding:11px 24px;border-radius:8px;font-weight:bold;">
+      বিস্তারিত দেখুন
+    </a>
+  </p>
+  {% endif %}
+{% endblock %}

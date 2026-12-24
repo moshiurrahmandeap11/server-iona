@@ -187,6 +187,7 @@ class ProductVariantUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     price: int | None = Field(default=None, ge=0)
     compare_at_price: int | None = Field(default=None, ge=0)
+    cost_price: int | None = Field(default=None, ge=0)
     stock_quantity: int | None = Field(default=None, ge=0)
     low_stock_threshold: int | None = Field(default=None, ge=0)
     allow_backorder: bool | None = None
@@ -215,6 +216,7 @@ class ProductVariantResponse(BaseModel):
     effective_price: int
     compare_at_price: int | None = None
     effective_compare_at_price: int | None = None
+    cost_price: int | None = None
     stock_quantity: int
     reserved_quantity: int
     available_stock: int
@@ -272,6 +274,7 @@ class ProductCreate(BaseModel):
     care_instructions_bn: str | None = None
     base_price: int = Field(ge=0)  # poisha
     compare_at_price: int | None = Field(default=None, ge=0)  # poisha
+    cost_price: int | None = Field(default=None, ge=0)  # poisha
     status: ProductStatus = ProductStatus.DRAFT
     is_featured: bool = False
     tags: list[str] = Field(default_factory=list)
@@ -302,6 +305,7 @@ class ProductUpdate(BaseModel):
     care_instructions_bn: str | None = None
     base_price: int | None = Field(default=None, ge=0)
     compare_at_price: int | None = Field(default=None, ge=0)
+    cost_price: int | None = Field(default=None, ge=0)
     status: ProductStatus | None = None
     is_featured: bool | None = None
     tags: list[str] | None = None
@@ -337,6 +341,7 @@ class ProductListItem(BaseModel):
     short_description_bn: str | None = None
     base_price: int
     compare_at_price: int | None = None
+    cost_price: int | None = None
     rating_avg: float
     rating_count: int
     status: str
@@ -367,6 +372,7 @@ class ProductDetailResponse(BaseModel):
     care_instructions_bn: str | None = None
     base_price: int
     compare_at_price: int | None = None
+    cost_price: int | None = None
     rating_avg: float
     rating_count: int
     status: str
@@ -425,6 +431,7 @@ class VariantOrderSnapshot(BaseModel):
     variant_title: str
     sku: str
     unit_price: int  # effective price in integer poisha
+    unit_cost: int | None = None  # cost snapshot in integer poisha (admin/profit only)
     compare_at_price: int | None = None
     weight_grams: int | None = None
     image_url: str | None = None

@@ -1469,6 +1469,13 @@ class CatalogService:
             reserved_skus=reserved_skus,
         )
 
+        # Carry forward initial stock/settings from Default variant for single-variant options.
+        carry_src = (
+            unlinked_variants[0]
+            if len(plans) == 1 and unlinked_variants
+            else None
+        )
+
         now = utc_now()
         for plan in plans:
             if plan.preserved_variant_id is not None:
@@ -1487,10 +1494,10 @@ class CatalogService:
                     title=plan.title,
                     price=None,
                     compare_at_price=None,
-                    stock_quantity=0,
+                    stock_quantity=carry_src.stock_quantity if carry_src else 0,
                     reserved_quantity=0,
-                    low_stock_threshold=5,
-                    allow_backorder=False,
+                    low_stock_threshold=carry_src.low_stock_threshold if carry_src else 5,
+                    allow_backorder=carry_src.allow_backorder if carry_src else False,
                     is_active=True,
                     position=plan.position,
                 )

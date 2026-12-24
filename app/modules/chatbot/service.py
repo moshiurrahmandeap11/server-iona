@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -253,14 +254,85 @@ async def stream_customer_reply(
     active_retriever = retriever or HybridRetriever()
     chunks = await active_retriever.retrieve(session, input_check.cleaned_text, top_k=5)
 
-    # Lightweight deterministic read-only tool selection (payment / product search)
+    # Deterministic read-only tool dispatch covering all core customer intents
     ctx = CustomerToolContext(session=session, user_id=user_id)
     tool_obs: list[dict[str, object]] = []
     lower_msg = input_check.cleaned_text.lower()
-    if any(kw in lower_msg for kw in ("bkash", "বিকাশ", "payment", "পেমেন্ট")):
+
+    if any(
+        kw in lower_msg
+        for kw in (
+            "delivery",
+            "shipping",
+            "charge",
+            "courier",
+            "ডেলিভারি",
+            "কুরিয়ার",
+            "শিপিং",
+            "ভাড়া",
+            "খরচ",
+        )
+    ):
+        yield sse_status("checking_delivery")
+        district = "all"
+        for candidate in ("dhaka", "mymensingh", "sylhet", "chattogram", "rajshahi", "khulna"):
+            if candidate in lower_msg:
+                district = candidate
+                break
+        if "sadar" in lower_msg or "সদর" in lower_msg:
+            district = "netrokona sadar"
+        tool_obs.append(
+            await dispatch_customer_tool(ctx, "get_delivery_charge", {"district": district})
+        )
+
+    if any(kw in lower_msg for kw in ("bkash", "বিকাশ", "payment", "পেমেন্ট", "cod")):
         yield sse_status("checking_payment")
         tool_obs.append(await dispatch_customer_tool(ctx, "get_payment_instructions"))
-    elif any(kw in lower_msg for kw in ("borka", "বোরকা", "churi", "চুড়ি", "craft", "ক্রাফট")):
+
+    order_match = re.search(r"\bIONA-\d{6}-[A-Z0-9]{4}\b", input_check.cleaned_text.upper())
+    if order_match:
+        yield sse_status("tracking_order")
+        tool_obs.append(
+            await dispatch_customer_tool(
+                ctx, "track_order", {"order_number": order_match.group(0)}
+            )
+        )
+    elif user_id and any(
+        kw in lower_msg for kw in ("my order", "my orders", "আমার অর্ডার", "order status")
+    ):
+        yield sse_status("checking_orders")
+        tool_obs.append(await dispatch_customer_tool(ctx, "get_my_orders"))
+
+    if any(kw in lower_msg for kw in ("coupon", "promo", "কুপন", "ডিসকাউন্ট")):
+        code_match = re.search(r"\b([A-Z0-9]{4,20})\b", input_check.cleaned_text)
+        if code_match:
+            yield sse_status("checking_coupon")
+            tool_obs.append(
+                await dispatch_customer_tool(
+                    ctx, "validate_coupon", {"code": code_match.group(1)}
+                )
+            )
+
+    if any(
+        kw in lower_msg
+        for kw in (
+            "borka",
+            "বোরকা",
+            "abaya",
+            "আবায়া",
+            "churi",
+            "চুড়ি",
+            "bangle",
+            "craft",
+            "ক্রাফট",
+            "product",
+            "পণ্য",
+            "price",
+            "দাম",
+            "stock",
+            "স্টক",
+        )
+    ):
         yield sse_status("searching_products")
         tool_obs.append(
             await dispatch_customer_tool(

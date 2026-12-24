@@ -15,7 +15,12 @@ def build_customer_turn_prompt(
     tool_observations: Sequence[dict[str, object]] = (),
 ) -> tuple[str, str]:
     """Return `(system_prompt, user_contents)` with untrusted-data framing."""
-    system_prompt = build_customer_system_prompt()
+    system_prompt = (
+        build_customer_system_prompt()
+        + "\n\nLANGUAGE RULE: Reply in the EXACT same language the customer uses "
+        "(English if the user writes in English, Bengali if the user writes in Bengali). "
+        "Treat `tool_results` as authoritative, verified database facts."
+    )
     parts: list[str] = []
 
     if retrieved_chunks:

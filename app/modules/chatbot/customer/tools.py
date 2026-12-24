@@ -297,23 +297,51 @@ async def _tool_get_delivery_charge(
         _shipping_zones_tbl.c.estimated_days_bn,
     ).where(_shipping_zones_tbl.c.is_active.is_(True))
     zones = (await ctx.session.execute(stmt)).mappings().all()
+
+    if needle and needle not in ("all", "bangladesh", "bd", "সারাদেশ"):
+        for z in zones:
+            districts = [str(d).lower() for d in (z["districts"] or [])]
+            if (
+                needle in str(z["name"]).lower()
+                or needle in str(z["name_bn"]).lower()
+                or any(needle in d for d in districts)
+            ):
+                charge = int(z["charge"])
+                ctx.allowed_taka_amounts.add(charge // 100)
+                return {
+                    "matched": True,
+                    "zone_name": z["name"],
+                    "zone_name_bn": z["name_bn"],
+                    "charge": charge,
+                    "charge_display": format_bdt(charge),
+                    "estimated_days": z["estimated_days"],
+                    "estimated_days_bn": z["estimated_days_bn"],
+                    "note_bn": (
+                        "নেত্রকোনা থেকে পাঠানো হয়; COD তে ডেলিভারি চার্জ অগ্রিম বিকাশ করতে হয়।"
+                    ),
+                }
+
+    # Return all active shipping zones when no specific district was matched/requested.
+    all_zones: list[dict[str, Any]] = []
     for z in zones:
-        districts = [str(d).lower() for d in (z["districts"] or [])]
-        if needle in str(z["name"]).lower() or needle in str(z["name_bn"]).lower() or any(
-            needle in d for d in districts
-        ):
-            charge = int(z["charge"])
-            ctx.allowed_taka_amounts.add(charge // 100)
-            return {
-                "matched": True,
+        charge = int(z["charge"])
+        ctx.allowed_taka_amounts.add(charge // 100)
+        all_zones.append(
+            {
                 "zone_name": z["name"],
                 "zone_name_bn": z["name_bn"],
                 "charge": charge,
                 "charge_display": format_bdt(charge),
                 "estimated_days": z["estimated_days"],
                 "estimated_days_bn": z["estimated_days_bn"],
-                "note_bn": "নেত্রকোনা থেকে পাঠানো হয়; COD তে ডেলিভারি চার্জ অগ্রিম বিকাশ করতে হয়।",
             }
+        )
+    if all_zones:
+        return {
+            "matched": True,
+            "zones": all_zones,
+            "note_bn": "নেত্রকোনা থেকে পাঠানো হয়; COD তে ডেলিভারি চার্জ অগ্রিম বিকাশ করতে হয়।",
+        }
     return {
         "matched": False,
         "message": "এই জেলার জন্য নির্দিষ্ট ডেলিভারি চার্জ পাওয়া যায়নি। সাপোর্টে যোগাযোগ করুন।",

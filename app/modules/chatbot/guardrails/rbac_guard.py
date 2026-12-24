@@ -7,14 +7,38 @@ from app.modules.chatbot.exceptions import ToolPermissionDeniedError
 
 # Every admin chatbot tool maps deterministically to its required permission code.
 # LLM NEVER decides authorization; Python verifies this before execution.
+# NOTE: ZERO write tools exist for payments, auth, rbac, or settings.
 ADMIN_TOOL_PERMISSIONS: dict[str, str] = {
+    # Read-only analytics & lookups
     "sales_summary": "report:read",
+    "profit_summary": "report:read",
     "list_orders": "order:read",
     "pending_bkash_verifications": "payment:read",
     "low_stock_items": "inventory:read",
     "top_products": "report:read",
     "open_support_threads": "support:read",
     "customer_lookup": "user:read",
+    # Operational tools (orders, shipping, support)
+    "update_order_status": "order:update",
+    "add_order_note": "order:update",
+    "log_order_contact": "order:update",
+    "update_shipment_status": "shipping:update",
+    "reply_support_thread": "support:reply",
+    "update_support_status": "support:reply",
+    # Catalog, inventory, coupon, and review tools
+    "list_categories": "category:read",
+    "create_category": "category:create",
+    "update_category": "category:update",
+    "list_products": "product:read",
+    "update_product": "product:update",
+    "delete_product": "product:delete",
+    "update_variant_stock": "inventory:update",
+    "list_coupons": "coupon:read",
+    "create_coupon": "coupon:create",
+    "toggle_coupon": "coupon:update",
+    "delete_coupon": "coupon:delete",
+    "list_pending_reviews": "review:moderate",
+    "moderate_review": "review:moderate",
 }
 
 

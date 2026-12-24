@@ -172,3 +172,17 @@ class DeliveryReportResponse(BaseModel):
     total_actual_courier_fee: int = 0
     total_net_delta: int = 0
     zones: list[DeliveryZoneReportRow] = Field(default_factory=list)
+
+
+class ProfitReportResponse(BaseModel):
+    from_date: date
+    to_date: date
+    total_orders: int = 0
+    gross_goods_revenue: int = 0  # poisha (sum of order_items.line_total)
+    total_discounts: int = 0  # poisha (sum of orders.discount_total)
+    net_goods_revenue: int = 0  # poisha (gross_goods_revenue - total_discounts)
+    total_cost: int = 0  # poisha (sum of effective unit_cost * quantity)
+    gross_profit: int = 0  # poisha (net_goods_revenue - total_cost)
+    profit_margin_pct: float = 0.0  # percentage 0..100
+    units_with_cost: int = 0
+    units_missing_cost: int = 0

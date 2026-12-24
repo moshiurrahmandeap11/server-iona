@@ -6,6 +6,7 @@ from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.reports.exceptions import InvalidReportRangeError
@@ -23,6 +24,7 @@ from app.modules.reports.schemas import (
     PaymentsReportResponse,
     PaymentStatusSummaryRow,
     ProductsReportResponse,
+    ProfitReportResponse,
     SalesGranularity,
     SalesReportResponse,
     SalesSeriesPoint,
@@ -365,4 +367,76 @@ class ReportsService:
             total_actual_courier_fee=total_actual,
             total_net_delta=total_collected - total_actual,
             zones=zones,
+        )
+
+    async def get_profit_report(
+        self,
+        session: AsyncSession,
+        *,
+        from_date: date | None = None,
+        to_date: date | None = None,
+    ) -> ProfitReportResponse:
+        start_d, end_d, start_utc, end_utc = resolve_report_date_range(from_date, to_date)
+
+        # Aggregate non-cancelled, non-returned orders' discounts
+        order_row = (
+            await session.execute(
+                sa.text(
+                    "SELECT COUNT(*) AS total_orders, "
+                    "COALESCE(SUM(discount_total), 0) AS total_discounts "
+                    "FROM orders "
+                    "WHERE created_at >= :start_utc AND created_at < :end_utc "
+                    "AND status NOT IN ('cancelled', 'returned')"
+                ),
+                {"start_utc": start_utc, "end_utc": end_utc},
+            )
+        ).mappings().one()
+
+        # Aggregate item revenue & cost (prefer snapshot unit_cost, fall back to variant/product)
+        item_row = (
+            await session.execute(
+                sa.text(
+                    "SELECT "
+                    "COALESCE(SUM(oi.line_total), 0) AS gross_goods_revenue, "
+                    "COALESCE(SUM(CASE "
+                    "  WHEN COALESCE(oi.unit_cost, pv.cost_price, p.cost_price) IS NOT NULL "
+                    "  THEN COALESCE(oi.unit_cost, pv.cost_price, p.cost_price) * oi.quantity "
+                    "  ELSE 0 END), 0) AS total_cost, "
+                    "COALESCE(SUM(CASE "
+                    "  WHEN COALESCE(oi.unit_cost, pv.cost_price, p.cost_price) IS NOT NULL "
+                    "  THEN oi.quantity ELSE 0 END), 0) AS units_with_cost, "
+                    "COALESCE(SUM(CASE "
+                    "  WHEN COALESCE(oi.unit_cost, pv.cost_price, p.cost_price) IS NULL "
+                    "  THEN oi.quantity ELSE 0 END), 0) AS units_missing_cost "
+                    "FROM order_items oi "
+                    "JOIN orders o ON o.id = oi.order_id "
+                    "LEFT JOIN product_variants pv ON pv.id = oi.variant_id "
+                    "LEFT JOIN products p ON p.id = oi.product_id "
+                    "WHERE o.created_at >= :start_utc AND o.created_at < :end_utc "
+                    "AND o.status NOT IN ('cancelled', 'returned')"
+                ),
+                {"start_utc": start_utc, "end_utc": end_utc},
+            )
+        ).mappings().one()
+
+        total_orders = int(order_row["total_orders"] or 0)
+        total_discounts = int(order_row["total_discounts"] or 0)
+        gross_revenue = int(item_row["gross_goods_revenue"] or 0)
+        total_cost = int(item_row["total_cost"] or 0)
+        net_revenue = max(0, gross_revenue - total_discounts)
+        gross_profit = net_revenue - total_cost
+        margin_pct = round((gross_profit / net_revenue) * 100, 2) if net_revenue > 0 else 0.0
+
+        return ProfitReportResponse(
+            from_date=start_d,
+            to_date=end_d,
+            total_orders=total_orders,
+            gross_goods_revenue=gross_revenue,
+            total_discounts=total_discounts,
+            net_goods_revenue=net_revenue,
+            total_cost=total_cost,
+            gross_profit=gross_profit,
+            profit_margin_pct=margin_pct,
+            units_with_cost=int(item_row["units_with_cost"] or 0),
+            units_missing_cost=int(item_row["units_missing_cost"] or 0),
         )

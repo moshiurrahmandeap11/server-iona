@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
@@ -29,6 +29,17 @@ class ChatbotRepository:
         conversation_id: uuid.UUID,
     ) -> ChatConversation | None:
         return await session.get(ChatConversation, conversation_id)
+
+    async def delete_conversation(
+        self,
+        session: AsyncSession,
+        conv: ChatConversation,
+    ) -> None:
+        await session.execute(
+            delete(ChatMessage).where(col(ChatMessage.conversation_id) == conv.id)
+        )
+        await session.delete(conv)
+        await session.flush()
 
     async def list_user_conversations(
         self,

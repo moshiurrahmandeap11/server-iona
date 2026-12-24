@@ -13,6 +13,7 @@ from app.core.permissions import CurrentUser, require_permission
 from app.modules.chatbot.enums import BotType
 from app.modules.chatbot.schemas import (
     ChatLogRead,
+    ChatMessageRead,
     ChatMessageSendRequest,
     ConversationCreateRequest,
     ConversationRead,
@@ -24,7 +25,10 @@ from app.modules.chatbot.schemas import (
 from app.modules.chatbot.service import (
     create_conversation,
     create_knowledge_doc,
+    delete_admin_conversation,
     delete_knowledge_doc,
+    get_admin_conversation_messages,
+    list_admin_conversations,
     list_chat_logs,
     list_knowledge_docs,
     stream_admin_reply,
@@ -55,6 +59,63 @@ async def admin_start_conversation(
         user_id=current_user.id,
         title=payload.title,
     )
+
+
+@router.get(
+    "/chat/conversations",
+    response_model=Page[ConversationRead],
+    operation_id="admin_list_chat_conversations",
+    summary="List admin copilot conversation history",
+)
+async def admin_list_conversations(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=30, ge=1, le=100),
+    current_user: CurrentUser = Depends(require_permission("chatbot:use")),
+    session: AsyncSession = Depends(get_session),
+) -> Page[ConversationRead]:
+    return await list_admin_conversations(
+        session,
+        user_id=current_user.id,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get(
+    "/chat/conversations/{conversation_id}/messages",
+    response_model=list[ChatMessageRead],
+    operation_id="admin_get_chat_conversation_messages",
+    summary="Get message history for an admin copilot conversation",
+)
+async def admin_get_conversation_messages(
+    conversation_id: uuid.UUID,
+    current_user: CurrentUser = Depends(require_permission("chatbot:use")),
+    session: AsyncSession = Depends(get_session),
+) -> list[ChatMessageRead]:
+    return await get_admin_conversation_messages(
+        session,
+        conversation_id=conversation_id,
+        user=current_user,
+    )
+
+
+@router.delete(
+    "/chat/conversations/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="admin_delete_chat_conversation",
+    summary="Delete an admin copilot conversation and its messages",
+)
+async def admin_delete_conversation_route(
+    conversation_id: uuid.UUID,
+    current_user: CurrentUser = Depends(require_permission("chatbot:use")),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    await delete_admin_conversation(
+        session,
+        conversation_id=conversation_id,
+        user=current_user,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

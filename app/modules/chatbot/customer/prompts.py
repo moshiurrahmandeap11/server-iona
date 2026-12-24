@@ -17,9 +17,13 @@ def build_customer_turn_prompt(
     """Return `(system_prompt, user_contents)` with untrusted-data framing."""
     system_prompt = (
         build_customer_system_prompt()
-        + "\n\nLANGUAGE RULE: Reply in the EXACT same language the customer uses "
-        "(English if the user writes in English, Bengali if the user writes in Bengali). "
-        "Treat `tool_results` as authoritative, verified database facts."
+        + "\n\nTONE & FORMAT RULES:\n"
+        "- Talk in a warm, polite, natural, and casual boutique-assistant tone — never robotic.\n"
+        "- NEVER mention internal terms like 'tool_results', 'rag_context', or database queries.\n"
+        "- Reply in the EXACT same language the customer uses (English for English, natural "
+        "Bengali for Bengali/Banglish).\n"
+        "- Format responses cleanly in Markdown (short friendly opening, clean bullet points, "
+        "**bold** prices/names, inline `code` for order numbers or coupon codes)."
     )
     parts: list[str] = []
 

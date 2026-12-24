@@ -967,6 +967,7 @@ class CatalogService:
                     effective_compare_at_price=effective_compare_at_price(
                         var.compare_at_price, product.compare_at_price, var.price
                     ),
+                    cost_price=None if active_variants_only else var.cost_price,
                     stock_quantity=var.stock_quantity,
                     reserved_quantity=var.reserved_quantity,
                     available_stock=avail,
@@ -1009,6 +1010,7 @@ class CatalogService:
             care_instructions_bn=product.care_instructions_bn,
             base_price=product.base_price,
             compare_at_price=product.compare_at_price,
+            cost_price=None if active_variants_only else product.cost_price,
             rating_avg=round(product.rating_avg, 2),
             rating_count=product.rating_count,
             status=product.status,
@@ -1242,6 +1244,7 @@ class CatalogService:
             care_instructions_bn=sanitize_rich_text(payload.care_instructions_bn),
             base_price=payload.base_price,
             compare_at_price=payload.compare_at_price,
+            cost_price=payload.cost_price,
             status=payload.status.value,
             is_featured=payload.is_featured,
             tags=list(payload.tags),
@@ -1324,6 +1327,8 @@ class CatalogService:
             product.base_price = data["base_price"]
         if "compare_at_price" in data:
             product.compare_at_price = data["compare_at_price"]
+        if "cost_price" in data:
+            product.cost_price = data["cost_price"]
         if "status" in data and data["status"] is not None:
             new_status = ProductStatus(data["status"])
             product.status = new_status.value
@@ -1541,6 +1546,8 @@ class CatalogService:
             variant.price = data["price"]
         if "compare_at_price" in data:
             variant.compare_at_price = data["compare_at_price"]
+        if "cost_price" in data:
+            variant.cost_price = data["cost_price"]
         if "stock_quantity" in data and data["stock_quantity"] is not None:
             variant.stock_quantity = data["stock_quantity"]
         if "low_stock_threshold" in data and data["low_stock_threshold"] is not None:
@@ -1805,6 +1812,7 @@ class CatalogService:
             variant_title=variant.title,
             sku=variant.sku,
             unit_price=effective_price(variant.price, product.base_price),
+            unit_cost=variant.cost_price if variant.cost_price is not None else product.cost_price,
             compare_at_price=effective_compare_at_price(
                 variant.compare_at_price, product.compare_at_price, variant.price
             ),

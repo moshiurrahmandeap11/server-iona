@@ -151,6 +151,7 @@ class OrderItem(BaseTable, table=True):
         default=None, sa_column=Column(String(500), nullable=True)
     )
     unit_price: int = Field(sa_column=Column(Integer, nullable=False))
+    unit_cost: int | None = Field(default=None, sa_column=Column(Integer, nullable=True))
     quantity: int = Field(sa_column=Column(Integer, nullable=False))
     line_total: int = Field(sa_column=Column(Integer, nullable=False))
 

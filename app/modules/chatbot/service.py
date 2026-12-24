@@ -433,6 +433,85 @@ async def stream_customer_reply(
     yield sse_done(tokens_in=tokens_in, tokens_out=tokens_out, latency_ms=latency)
 
 
+def _status_for_admin_tool(tool_name: str) -> str:
+    if tool_name in ("update_order_status", "add_order_note", "log_order_contact"):
+        return "updating_order"
+    if tool_name == "list_orders":
+        return "checking_orders"
+    if tool_name == "update_shipment_status":
+        return "updating_shipment"
+    if tool_name in ("pending_bkash_verifications",):
+        return "checking_payments"
+    if tool_name in ("low_stock_items", "update_variant_stock"):
+        return "checking_inventory"
+    if tool_name in ("profit_summary",):
+        return "checking_profit"
+    if tool_name in ("sales_summary",):
+        return "checking_sales"
+    if tool_name in ("top_products",):
+        return "checking_reports"
+    if tool_name in ("open_support_threads", "reply_support_thread", "update_support_status"):
+        return "handling_support"
+    if tool_name == "customer_lookup":
+        return "looking_up_customer"
+    if tool_name in (
+        "list_categories",
+        "create_category",
+        "update_category",
+        "list_products",
+        "update_product",
+        "delete_product",
+    ):
+        return "managing_catalog"
+    if tool_name in ("list_coupons", "create_coupon", "toggle_coupon", "delete_coupon"):
+        return "managing_coupons"
+    if tool_name in ("list_pending_reviews", "moderate_review"):
+        return "moderating_reviews"
+    return "working"
+
+
+def _plan_admin_actions_sync(
+    *,
+    api_key: str,
+    model: str,
+    system_prompt: str,
+    prompt_contents: str,
+) -> list[tuple[str, dict[str, Any]]]:
+    """Call Gemini in JSON mode to plan admin tool calls."""
+    import json
+
+    from google import genai
+    from google.genai import types
+
+    genai_client = genai.Client(api_key=api_key)
+    config = types.GenerateContentConfig(
+        system_instruction=system_prompt,
+        temperature=0.0,
+        response_mime_type="application/json",
+    )
+    resp = genai_client.models.generate_content(
+        model=model,
+        contents=prompt_contents,
+        config=config,
+    )
+    raw = (getattr(resp, "text", None) or "").strip()
+    if not raw:
+        return []
+    parsed = json.loads(raw)
+    actions = parsed.get("actions") if isinstance(parsed, dict) else None
+    if not isinstance(actions, list):
+        return []
+    result: list[tuple[str, dict[str, Any]]] = []
+    for item in actions[:4]:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("tool")
+        args = item.get("args") or {}
+        if isinstance(name, str) and name.strip() and isinstance(args, dict):
+            result.append((name.strip(), args))
+    return result
+
+
 async def stream_admin_reply(
     session: AsyncSession,
     *,
@@ -443,6 +522,11 @@ async def stream_admin_reply(
     llm_client: GeminiLLMClient | None = None,
 ) -> AsyncIterator[str]:
     """Run RBAC-enforced admin copilot turn and stream SSE events."""
+    import asyncio
+
+    from app.modules.chatbot.admin.prompts import build_admin_planner_prompt
+    from app.modules.chatbot.admin.tools import describe_admin_tools_for_planner
+
     started = time.perf_counter()
     conv = await _repo.get_conversation(session, conversation_id)
     if conv is None or conv.bot != BotType.ADMIN.value:
@@ -472,6 +556,8 @@ async def stream_admin_reply(
         ),
     )
     conv.last_message_at = utc_now()
+    if not conv.title or conv.title in ("Admin Copilot", "New Chat", "New chat"):
+        conv.title = input_check.cleaned_text.strip()[:60]
     if flags:
         conv.flagged_count += 1
     session.add(conv)
@@ -484,31 +570,206 @@ async def stream_admin_reply(
         yield sse_done(tokens_in=0, tokens_out=0, latency_ms=latency)
         return
 
+    # Load conversation history up to ~256k tokens (~900,000 chars) BEFORE planning
+    # so follow-ups like "Rafiya Akter ta confirmed theke processing kore felo" resolve IDs.
+    max_context_chars = 900_000
+    recent_msgs = await _repo.list_messages(session, conv.id)
+    selected_history: list[dict[str, str]] = []
+    used_chars = 0
+    for m in reversed(recent_msgs):
+        if m.id == user_msg.id:
+            continue
+        content = m.content or ""
+        if used_chars + len(content) > max_context_chars and selected_history:
+            break
+        selected_history.append({"role": m.role, "content": content})
+        used_chars += len(content)
+    history_payload = list(reversed(selected_history))
+
+    staff_profile: dict[str, object] = {
+        "id": str(user.id),
+        "full_name": user.full_name,
+        "email": user.email,
+        "phone": user.phone,
+        "roles": sorted(user.roles),
+        "is_super_admin": user.is_super_admin,
+        "permissions": ["*"] if user.is_super_admin else sorted(user.permissions)[:40],
+    }
+
     ctx = AdminToolContext(session=session, user=user)
     tool_obs: list[dict[str, object]] = []
     lower_msg = input_check.cleaned_text.lower()
-    if "bkash" in lower_msg or "বিকাশ" in lower_msg:
-        yield sse_status("checking_payments")
-        tool_obs.append(await dispatch_admin_tool(ctx, "pending_bkash_verifications"))
-    elif "stock" in lower_msg or "স্টক" in lower_msg:
-        yield sse_status("checking_inventory")
-        tool_obs.append(await dispatch_admin_tool(ctx, "low_stock_items"))
-    elif "sales" in lower_msg or "বিক্রি" in lower_msg:
-        yield sse_status("checking_sales")
-        tool_obs.append(await dispatch_admin_tool(ctx, "sales_summary"))
-    elif "support" in lower_msg or "সাপোর্ট" in lower_msg:
-        yield sse_status("checking_support")
-        tool_obs.append(await dispatch_admin_tool(ctx, "open_support_threads"))
+
+    async def _run_admin_tool(tool_name: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
+        try:
+            obs = await dispatch_admin_tool(ctx, tool_name, args or {})
+            tool_obs.append({"tool": tool_name, "result": obs})
+            return obs
+        except Exception as exc:
+            err_code = getattr(exc, "code", "TOOL_ERROR")
+            err_msg = getattr(exc, "message", str(exc))
+            obs = {
+                "ok": False,
+                "tool": tool_name,
+                "error": err_code,
+                "message": str(err_msg),
+            }
+            tool_obs.append({"tool": tool_name, "result": obs})
+            return obs
+
+    client = llm_client or GeminiLLMClient()
+    planner_succeeded = False
+
+    if client.is_configured:
+        tool_catalog = describe_admin_tools_for_planner()
+        executed_sigs: set[str] = set()
+        try:
+            for round_idx in range(2):
+                plan_sys, plan_user = build_admin_planner_prompt(
+                    staff_roles=user.roles,
+                    staff_profile=staff_profile,
+                    conversation_history=history_payload,
+                    user_message=input_check.cleaned_text,
+                    tool_catalog=tool_catalog,
+                    prior_observations=tool_obs,
+                )
+                planned_actions = await asyncio.to_thread(
+                    _plan_admin_actions_sync,
+                    api_key=client._api_key,
+                    model=client._model,
+                    system_prompt=plan_sys,
+                    prompt_contents=plan_user,
+                )
+                planner_succeeded = True
+                if not planned_actions:
+                    break
+
+                ran_any = False
+                for tool_name, args in planned_actions:
+                    if ctx.calls_used >= ctx.max_calls:
+                        break
+                    sig = f"{tool_name}:{sorted(args.items())}"
+                    if sig in executed_sigs:
+                        continue
+                    executed_sigs.add(sig)
+                    yield sse_status(_status_for_admin_tool(tool_name))
+                    obs = await _run_admin_tool(tool_name, args)
+                    ran_any = True
+                    # Stop immediately if a destructive tool requested confirmation
+                    data = obs.get("data")
+                    if isinstance(data, dict) and data.get("needs_confirmation"):
+                        round_idx = 2
+                        break
+
+                if not ran_any or round_idx >= 1:
+                    break
+        except Exception as exc:
+            logger.warning(
+                "chatbot_admin_planner_failed",
+                conversation_id=str(conv.id),
+                error=str(exc),
+            )
+
+    # Deterministic keyword fallback when client.is_configured is False (e.g. unit tests)
+    # or when the LLM planner failed before producing any plan.
+    if not planner_succeeded:
+        if any(
+            kw in lower_msg
+            for kw in (
+                "bkash",
+                "বিকাশ",
+                "payment",
+                "পেমেন্ট",
+                "verify",
+                "trx",
+                "advance",
+                "pending pay",
+            )
+        ):
+            yield sse_status("checking_payments")
+            await _run_admin_tool("pending_bkash_verifications")
+
+        if any(kw in lower_msg for kw in ("stock", "স্টক", "inventory", "ইনভেন্টরি", "low stock")):
+            yield sse_status("checking_inventory")
+            await _run_admin_tool("low_stock_items")
+
+        if any(
+            kw in lower_msg
+            for kw in (
+                "profit",
+                "lav",
+                "লাভ",
+                "মুনাফা",
+                "margin",
+                "cost",
+                "কেনা দাম",
+                "হিসাব",
+                "hisab",
+            )
+        ):
+            yield sse_status("checking_profit")
+            await _run_admin_tool("profit_summary")
+
+        if any(
+            kw in lower_msg
+            for kw in (
+                "sales",
+                "sale",
+                "sell",
+                "বিক্রি",
+                "revenue",
+                "profit",
+                "lav",
+                "লাভ",
+                "income",
+                "earning",
+                "earn",
+                "report",
+                "রিপোর্ট",
+                "আয়",
+                "hisab",
+                "হিসাব",
+                "summary",
+                "total",
+                "taka",
+                "টাকা",
+            )
+        ):
+            yield sse_status("checking_sales")
+            await _run_admin_tool("sales_summary")
+
+        if any(kw in lower_msg for kw in ("support", "সাপোর্ট", "ticket", "টিকেট", "complaint")):
+            yield sse_status("checking_support")
+            await _run_admin_tool("open_support_threads")
+
+        if any(kw in lower_msg for kw in ("order", "অর্ডার", "ajke", "today")):
+            yield sse_status("checking_orders")
+            await _run_admin_tool("list_orders", {"limit": 10})
+
+        if any(
+            kw in lower_msg
+            for kw in ("top product", "best sell", "top sell", "popular", "জনপ্রিয়", "বেশি বিক্রি")
+        ):
+            yield sse_status("checking_reports")
+            await _run_admin_tool("top_products", {"limit": 5})
+
+        email_match = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", input_check.cleaned_text)
+        phone_match = re.search(r"(?:\+?88)?01[3-9]\d{8}", input_check.cleaned_text)
+        if email_match or phone_match:
+            yield sse_status("looking_up_customer")
+            query_val = email_match.group(0) if email_match else phone_match.group(0)  # type: ignore[union-attr]
+            await _run_admin_tool("customer_lookup", {"query": query_val})
 
     system_prompt, prompt_contents = build_admin_turn_prompt(
         staff_roles=user.roles,
         user_message=input_check.cleaned_text,
         tool_observations=tool_obs,
+        staff_profile=staff_profile,
+        conversation_history=history_payload,
     )
     fallback = (
         f"টুল ফলাফল: {tool_obs[0]}" if tool_obs else "আপনার প্রশ্নের জন্য কোনো তথ্য পাওয়া যায়নি।"
     )
-    client = llm_client or GeminiLLMClient()
     collected: list[str] = []
     tokens_in = 0
     tokens_out = 0
@@ -555,6 +816,63 @@ async def stream_admin_reply(
 
     yield sse_token(grounding.text)
     yield sse_done(tokens_in=tokens_in, tokens_out=tokens_out, latency_ms=latency)
+
+
+# ---------------------------------------------------------------------------
+# Admin conversation history management
+# ---------------------------------------------------------------------------
+
+
+async def list_admin_conversations(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    page: int = 1,
+    page_size: int = 30,
+) -> Page[ConversationRead]:
+    rows, total = await _repo.list_user_conversations(
+        session,
+        user_id,
+        bot=BotType.ADMIN.value,
+        offset=(page - 1) * page_size,
+        limit=page_size,
+    )
+    return Page.create(
+        items=[ConversationRead.model_validate(r) for r in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+async def get_admin_conversation_messages(
+    session: AsyncSession,
+    *,
+    conversation_id: uuid.UUID,
+    user: CurrentUser,
+) -> list[ChatMessageRead]:
+    conv = await _repo.get_conversation(session, conversation_id)
+    if conv is None or conv.bot != BotType.ADMIN.value:
+        raise ConversationNotFoundError()
+    if conv.user_id != user.id and not user.is_super_admin:
+        raise ConversationNotFoundError()
+    msgs = await _repo.list_messages(session, conv.id)
+    return [ChatMessageRead.model_validate(m) for m in msgs]
+
+
+async def delete_admin_conversation(
+    session: AsyncSession,
+    *,
+    conversation_id: uuid.UUID,
+    user: CurrentUser,
+) -> None:
+    conv = await _repo.get_conversation(session, conversation_id)
+    if conv is None or conv.bot != BotType.ADMIN.value:
+        raise ConversationNotFoundError()
+    if conv.user_id != user.id and not user.is_super_admin:
+        raise ConversationNotFoundError()
+    await _repo.delete_conversation(session, conv)
+    await session.commit()
 
 
 # ---------------------------------------------------------------------------

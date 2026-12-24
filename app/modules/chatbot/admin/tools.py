@@ -17,7 +17,7 @@ from app.modules.chatbot.exceptions import ToolPermissionDeniedError
 from app.modules.chatbot.guardrails.rbac_guard import enforce_tool_permission
 from app.shared.money import format_bdt
 
-MAX_TOOL_CALLS = 4
+MAX_TOOL_CALLS = 6
 TOOL_TIMEOUT_SECONDS = 5.0
 
 # Standalone read-only Core table references (never raw SQL).
@@ -336,8 +336,31 @@ async def _tool_customer_lookup(
 
 _AdminToolHandler = Callable[[AdminToolContext, Any], Awaitable[dict[str, Any]]]
 
+async def _tool_profit_summary(
+    ctx: AdminToolContext,
+    _args: EmptyArgs,
+) -> dict[str, Any]:
+    from app.modules.reports.service import ReportsService
+
+    report = await ReportsService().get_profit_report(ctx.session)
+    return {
+        "from_date": str(report.from_date),
+        "to_date": str(report.to_date),
+        "total_orders": report.total_orders,
+        "gross_goods_revenue_display": format_bdt(report.gross_goods_revenue),
+        "total_discounts_display": format_bdt(report.total_discounts),
+        "net_goods_revenue_display": format_bdt(report.net_goods_revenue),
+        "total_cost_display": format_bdt(report.total_cost),
+        "gross_profit_display": format_bdt(report.gross_profit),
+        "profit_margin_pct": report.profit_margin_pct,
+        "units_with_cost": report.units_with_cost,
+        "units_missing_cost": report.units_missing_cost,
+    }
+
+
 ADMIN_TOOLS: dict[str, tuple[type[BaseModel], _AdminToolHandler]] = {
     "sales_summary": (EmptyArgs, _tool_sales_summary),
+    "profit_summary": (EmptyArgs, _tool_profit_summary),
     "list_orders": (ListOrdersArgs, _tool_list_orders),
     "pending_bkash_verifications": (LimitArgs, _tool_pending_bkash_verifications),
     "low_stock_items": (LimitArgs, _tool_low_stock_items),
@@ -386,3 +409,47 @@ async def dispatch_admin_tool(
         return {"ok": True, "tool": tool_name, "data": data}
     except TimeoutError:
         return {"ok": False, "tool": tool_name, "error": "TOOL_TIMEOUT"}
+
+
+# Merge operational & catalog/growth tools AFTER AdminToolContext is defined
+# to avoid circular imports with ops_tools.py and catalog_tools.py.
+from app.modules.chatbot.admin.catalog_tools import (  # noqa: E402
+    CATALOG_TOOL_PERMISSIONS,
+    CATALOG_TOOLS,
+)
+from app.modules.chatbot.admin.ops_tools import (  # noqa: E402
+    OPS_TOOL_PERMISSIONS,
+    OPS_TOOLS,
+)
+from app.modules.chatbot.guardrails.rbac_guard import (  # noqa: E402
+    ADMIN_TOOL_PERMISSIONS,
+)
+
+ADMIN_TOOL_PERMISSIONS.update(OPS_TOOL_PERMISSIONS)
+ADMIN_TOOL_PERMISSIONS.update(CATALOG_TOOL_PERMISSIONS)
+ADMIN_TOOLS.update(OPS_TOOLS)
+ADMIN_TOOLS.update(CATALOG_TOOLS)
+
+
+def describe_admin_tools_for_planner() -> list[dict[str, object]]:
+    """Return compact JSON-serializable catalog of all registered admin tools."""
+    catalog: list[dict[str, object]] = []
+    for name, (schema_cls, _handler) in ADMIN_TOOLS.items():
+        schema = schema_cls.model_json_schema()
+        properties = schema.get("properties", {})
+        required = schema.get("required", [])
+        args_summary: dict[str, object] = {}
+        for prop_name, prop_meta in properties.items():
+            args_summary[prop_name] = {
+                "type": prop_meta.get("type") or prop_meta.get("anyOf", "any"),
+                "required": prop_name in required,
+                **({"default": prop_meta["default"]} if "default" in prop_meta else {}),
+            }
+        catalog.append(
+            {
+                "name": name,
+                "permission": ADMIN_TOOL_PERMISSIONS.get(name, ""),
+                "args": args_summary,
+            }
+        )
+    return catalog

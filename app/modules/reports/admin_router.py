@@ -17,6 +17,7 @@ from app.modules.reports.schemas import (
     OrdersReportResponse,
     PaymentsReportResponse,
     ProductsReportResponse,
+    ProfitReportResponse,
     SalesGranularity,
     SalesReportResponse,
 )
@@ -163,3 +164,19 @@ async def reports_delivery(
     service: ReportsService = Depends(get_reports_service),
 ) -> DeliveryReportResponse:
     return await service.get_delivery_report(session, from_date=from_date, to_date=to_date)
+
+
+@admin_router.get(
+    "/reports/profit",
+    response_model=ProfitReportResponse,
+    operation_id="admin_reports_profit",
+    summary="Gross profit, cost, and margin report (poisha)",
+)
+async def reports_profit(
+    from_date: date | None = Query(default=None),
+    to_date: date | None = Query(default=None),
+    session: AsyncSession = Depends(get_session),
+    _current_user: CurrentUser = Depends(require_permission("report:read")),
+    service: ReportsService = Depends(get_reports_service),
+) -> ProfitReportResponse:
+    return await service.get_profit_report(session, from_date=from_date, to_date=to_date)

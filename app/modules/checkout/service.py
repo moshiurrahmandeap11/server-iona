@@ -499,6 +499,7 @@ async def submit_checkout(
                 sku=snap.sku,
                 image_url=snap.image_url,
                 unit_price=snap.unit_price,
+                unit_cost=snap.unit_cost,
                 quantity=qty,
                 line_total=line_total,
             )

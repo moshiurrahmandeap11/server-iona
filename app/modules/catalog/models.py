@@ -106,6 +106,7 @@ class Product(BaseTable, SoftDeleteMixin, table=True):
     )
     base_price: int = Field(nullable=False)  # integer poisha
     compare_at_price: int | None = Field(default=None)  # integer poisha
+    cost_price: int | None = Field(default=None)  # integer poisha (admin/profit only)
     rating_avg: float = Field(default=0.0, nullable=False)
     rating_count: int = Field(default=0, nullable=False)
     status: str = Field(
@@ -204,6 +205,7 @@ class ProductVariant(BaseTable, table=True):
     title: str = Field(max_length=200, nullable=False)
     price: int | None = Field(default=None)  # poisha; None falls back to product.base_price
     compare_at_price: int | None = Field(default=None)  # poisha
+    cost_price: int | None = Field(default=None)  # poisha; None falls back to product.cost_price
     stock_quantity: int = Field(default=0, nullable=False)
     reserved_quantity: int = Field(default=0, nullable=False)
     low_stock_threshold: int = Field(default=5, nullable=False)

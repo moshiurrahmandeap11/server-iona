@@ -427,6 +427,16 @@ class ReportsService:
         gross_profit = net_revenue - total_cost
         margin_pct = round((gross_profit / net_revenue) * 100, 2) if net_revenue > 0 else 0.0
 
+        units_with_cost = int(item_row["units_with_cost"] or 0)
+        units_missing_cost = int(item_row["units_missing_cost"] or 0)
+        is_cost_complete = units_missing_cost == 0
+        cost_warning = (
+            f"{units_missing_cost}টি ইউনিটে ক্রয়মূল্য (cost price) নেই; "
+            "তাই সেগুলোর খরচ 0 ধরা হয়েছে এবং গ্রস প্রফিট/মার্জিন বেশি দেখাতে পারে।"
+            if units_missing_cost > 0
+            else None
+        )
+
         return ProfitReportResponse(
             from_date=start_d,
             to_date=end_d,
@@ -437,6 +447,8 @@ class ReportsService:
             total_cost=total_cost,
             gross_profit=gross_profit,
             profit_margin_pct=margin_pct,
-            units_with_cost=int(item_row["units_with_cost"] or 0),
-            units_missing_cost=int(item_row["units_missing_cost"] or 0),
+            units_with_cost=units_with_cost,
+            units_missing_cost=units_missing_cost,
+            is_cost_complete=is_cost_complete,
+            cost_warning=cost_warning,
         )

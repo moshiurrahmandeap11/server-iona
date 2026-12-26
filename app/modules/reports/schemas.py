@@ -186,3 +186,5 @@ class ProfitReportResponse(BaseModel):
     profit_margin_pct: float = 0.0  # percentage 0..100
     units_with_cost: int = 0
     units_missing_cost: int = 0
+    is_cost_complete: bool = True
+    cost_warning: str | None = None

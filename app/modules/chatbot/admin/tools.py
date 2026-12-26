@@ -355,6 +355,8 @@ async def _tool_profit_summary(
         "profit_margin_pct": report.profit_margin_pct,
         "units_with_cost": report.units_with_cost,
         "units_missing_cost": report.units_missing_cost,
+        "is_cost_complete": report.is_cost_complete,
+        "cost_warning": report.cost_warning,
     }
 
 

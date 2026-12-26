@@ -22,7 +22,7 @@ ADMIN_TOOL_PERMISSIONS: dict[str, str] = {
     "update_order_status": "order:update",
     "add_order_note": "order:update",
     "log_order_contact": "order:update",
-    "update_shipment_status": "shipping:update",
+    "update_shipment_status": "shipment:update",
     "reply_support_thread": "support:reply",
     "update_support_status": "support:reply",
     # Catalog, inventory, coupon, and review tools
@@ -32,7 +32,7 @@ ADMIN_TOOL_PERMISSIONS: dict[str, str] = {
     "list_products": "product:read",
     "update_product": "product:update",
     "delete_product": "product:delete",
-    "update_variant_stock": "inventory:update",
+    "update_variant_stock": "inventory:adjust",
     "list_coupons": "coupon:read",
     "create_coupon": "coupon:create",
     "toggle_coupon": "coupon:update",

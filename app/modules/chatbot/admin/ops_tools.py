@@ -485,7 +485,7 @@ OPS_TOOL_PERMISSIONS: dict[str, str] = {
     "update_order_status": "order:update",
     "add_order_note": "order:update",
     "log_order_contact": "order:update",
-    "update_shipment_status": "shipping:update",
+    "update_shipment_status": "shipment:update",
     "reply_support_thread": "support:reply",
     "update_support_status": "support:reply",
 }

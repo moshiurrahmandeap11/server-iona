@@ -741,7 +741,7 @@ CATALOG_TOOL_PERMISSIONS: dict[str, str] = {
     "list_products": "product:read",
     "update_product": "product:update",
     "delete_product": "product:delete",
-    "update_variant_stock": "inventory:update",
+    "update_variant_stock": "inventory:adjust",
     "list_coupons": "coupon:read",
     "create_coupon": "coupon:create",
     "toggle_coupon": "coupon:update",

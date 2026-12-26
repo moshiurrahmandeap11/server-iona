@@ -8,6 +8,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
+import sqlalchemy as sa
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +19,7 @@ from app.modules.chatbot.admin.prompts import build_admin_turn_prompt
 from app.modules.chatbot.admin.tools import AdminToolContext, dispatch_admin_tool
 from app.modules.chatbot.customer.prompts import build_customer_turn_prompt
 from app.modules.chatbot.customer.tools import CustomerToolContext, dispatch_customer_tool
-from app.modules.chatbot.enums import BotType, ChatRole, ConversationStatus
+from app.modules.chatbot.enums import BotType, ChatRole, ConversationStatus, KnowledgeSourceType
 from app.modules.chatbot.exceptions import (
     ChatDisabledError,
     ChatMessageNotFoundError,
@@ -341,6 +342,55 @@ async def stream_customer_reply(
                 {"query": input_check.cleaned_text[:80], "limit": 4},
             )
         )
+
+    # Hydrate grounded clickable product cards from retrieved RAG product chunks
+    existing_prod_ids = {p.get("product_id") for p in ctx.cards_products if p.get("product_id")}
+    rag_prod_ids: list[uuid.UUID] = []
+    for c in chunks:
+        if (
+            c.source_type == KnowledgeSourceType.PRODUCT.value
+            and str(c.source_id) not in existing_prod_ids
+            and c.source_id not in rag_prod_ids
+        ):
+            rag_prod_ids.append(c.source_id)
+    if rag_prod_ids and len(ctx.cards_products) < 6:
+        from app.modules.chatbot.customer.tools import _products_tbl
+        from app.shared.money import format_bdt
+
+        prod_stmt = sa.select(
+            _products_tbl.c.id,
+            _products_tbl.c.name,
+            _products_tbl.c.name_bn,
+            _products_tbl.c.slug,
+            _products_tbl.c.base_price,
+            _products_tbl.c.rating_avg,
+        ).where(
+            _products_tbl.c.id.in_(rag_prod_ids),
+            _products_tbl.c.deleted_at.is_(None),
+            _products_tbl.c.status == "active",
+        )
+        prod_rows = {
+            row["id"]: row for row in (await session.execute(prod_stmt)).mappings().all()
+        }
+        for pid in rag_prod_ids:
+            if len(ctx.cards_products) >= 6:
+                break
+            row = prod_rows.get(pid)
+            if row is None:
+                continue
+            price_poisha = int(row["base_price"])
+            ctx.allowed_taka_amounts.add(price_poisha // 100)
+            ctx.cards_products.append(
+                {
+                    "product_id": str(row["id"]),
+                    "name": row["name"],
+                    "name_bn": row["name_bn"],
+                    "slug": row["slug"],
+                    "price": price_poisha,
+                    "price_display": format_bdt(price_poisha),
+                    "rating_avg": float(row["rating_avg"] or 0.0),
+                }
+            )
 
     system_prompt, prompt_contents = build_customer_turn_prompt(
         user_message=input_check.cleaned_text,

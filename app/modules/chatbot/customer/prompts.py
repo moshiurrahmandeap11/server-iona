@@ -23,7 +23,11 @@ def build_customer_turn_prompt(
         "- Reply in the EXACT same language the customer uses (English for English, natural "
         "Bengali for Bengali/Banglish).\n"
         "- Format responses cleanly in Markdown (short friendly opening, clean bullet points, "
-        "**bold** prices/names, inline `code` for order numbers or coupon codes)."
+        "**bold** prices/names, inline `code` for order numbers or coupon codes).\n"
+        "- Whenever you mention a product that has a `Slug` in the provided context, ALWAYS link "
+        "its name using a Markdown link: `[Product Name](/products/<slug>)` "
+        "(e.g. `[Dubai Cherry Classic Abaya](/products/dubai-cherry-classic-abaya)`). "
+        "NEVER invent or alter a slug or add external domains."
     )
     parts: list[str] = []
 
